@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore Lahore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f4ee;--card:#fdfbf7;--raised:#efe9df;
+  --ink:#1f1b16;--ink2:#5e554a;--ink3:#7b7266;
+  --line:rgba(31,27,22,.1);--rail:rgba(31,27,22,.18);
+  --accent:#b4492c;--neg:#dc2626;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Instrument Serif",Georgia,serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --h:680px;
+}
+*{box-sizing:border-box}
+body{margin:0;font:400 14px/20px var(--sans);color:var(--ink);background:var(--bg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 24px}
+
+/* header */
+.top{padding:32px 0 24px}
+.eyebrow{margin:0;font-size:13px;line-height:20px;color:var(--ink3)}
+h1{margin:4px 0 8px;font:400 36px/1.15 var(--serif);letter-spacing:-.01em}
+.sub{margin:0;font-size:15px;line-height:22px;color:var(--ink2);max-width:36rem}
+
+/* toolbar */
+.toolbar{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;margin-bottom:16px}
+.tabs,.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:500 14px/20px var(--sans);color:var(--ink);cursor:pointer}
+.tab,.btn{height:36px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);
+  transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
+.tab:hover,.btn:hover{background:var(--raised)}
+.tab:active,.btn:active{transform:scale(.98)}
+.tab[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.seg{display:flex;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.seg button{height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink2);
+  transition:background-color .15s var(--ease),color .15s var(--ease)}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+#status{margin:0 0 16px;font:400 12px/16px var(--mono);color:var(--ink2)}
+
+/* layout */
+.layout{display:grid;grid-template-columns:minmax(320px,380px) 1fr;gap:16px;align-items:start}
+.panel{display:flex;flex-direction:column;height:var(--h);background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.panel-head{padding:20px 20px 16px;border-bottom:1px solid var(--line)}
+.panel-head h2{margin:0;font:500 18px/24px var(--sans)}
+.panel-head p{margin:4px 0 0;font-size:13px;line-height:20px;color:var(--ink2)}
+#stats{margin-top:12px;font:400 12px/16px var(--mono);color:var(--ink3)}
+#stats a{display:inline-block;margin-top:8px;font:500 13px/20px var(--sans);color:var(--ink);text-underline-offset:3px}
+#places{flex:1;overflow:auto;margin:0;padding:8px;list-style:none}
+
+.stop{position:relative;padding:12px 12px 12px 52px;border-radius:8px;cursor:pointer;
+  transition:background-color .15s var(--ease)}
+.stop.hot{background:var(--raised)}
+.stop .num{position:absolute;left:12px;top:12px;min-width:28px;height:28px;padding:0 6px;border-radius:8px;display:grid;place-items:center;
+  background:var(--ink);color:var(--card);font:500 12px/1 var(--mono);transition:background-color .15s var(--ease)}
+.stop .num.start{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.stop.hot .num{background:var(--accent);color:#fff;box-shadow:none}
+.stop strong{display:block;font-weight:500}
+.meta{display:flex;align-items:center;gap:8px;margin-top:4px;font:400 12px/16px var(--mono);color:var(--ink3)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+.stop p{margin:4px 0 0;font-size:13px;line-height:20px;color:var(--ink2)}
+.stop.has-next::after{content:"";position:absolute;left:25px;top:44px;bottom:0;width:2px;background:var(--rail)}
+.leg{position:relative;padding:4px 12px 4px 52px;font:400 12px/16px var(--mono);color:var(--ink3)}
+.leg::before{content:"";position:absolute;left:25px;top:0;bottom:0;width:2px;background:var(--rail)}
+.leg b{display:block;font-weight:500;color:var(--ink2)}
+.leg .late{display:block;color:var(--neg)}
+.grp{padding:16px 12px 8px;font:500 12px/16px var(--mono);color:var(--ink3)}
+.grp:first-child{padding-top:8px}
+
+#map{height:var(--h);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:16px;padding:12px 0 0;font-size:12px;line-height:16px;color:var(--ink3)}
+.legend span{display:flex;gap:8px;align-items:center}
+footer{padding:24px 0 32px;font-size:12px;line-height:16px;color:var(--ink3);max-width:60rem}
+
+/* pins */
+.pin{min-width:28px;height:28px;padding:0 6px;border:2px solid var(--card);border-radius:8px;display:grid;place-items:center;
+  background:var(--ink);color:#fff;font:500 12px/1 var(--mono);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.2);
+  transition:background-color .15s var(--ease)}
+.pin.start{background:var(--card);color:var(--ink);border-color:var(--ink)}
+.pin.hot,.pin.start.hot{background:var(--accent);color:#fff;border-color:var(--card)}
+
+/* tooltip */
+.maplibregl-popup-content{padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);
+  font:400 13px/20px var(--sans);color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip{border-top-color:var(--card)}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,.maplibregl-popup-anchor-top-right .maplibregl-popup-tip{border-bottom-color:var(--card)}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:var(--card)}
+.maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:var(--card)}
+.maplibregl-popup-close-button{padding:4px 8px;font-size:18px;color:var(--ink3)}
+.tip:not(.pinned){pointer-events:none}
+.tip-meta{font:400 12px/16px var(--mono);color:var(--ink3);margin-bottom:4px}
+.tip strong{display:block;font-weight:500;font-size:14px;padding-right:16px}
+.tip p{margin:4px 0 0;color:var(--ink2)}
+.tip-leg{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font:400 12px/16px var(--mono);color:var(--ink2)}
+.tip a{display:inline-block;margin-top:8px;font-weight:500;color:var(--accent);text-underline-offset:3px}
+
+
+/* photo slider */
+.stop .ph{display:inline-block;margin-top:6px;font:500 12px/16px var(--sans);color:var(--accent)}
+.stop .ph::before{content:"";display:inline-block;width:10px;height:8px;margin-right:6px;border:1.5px solid currentColor;border-radius:2px;vertical-align:-1px}
+#gallery{position:fixed;top:0;right:0;bottom:0;z-index:50;width:min(460px,100vw);overflow-y:auto;
+  background:var(--card);color:var(--ink);border-left:1px solid var(--line);box-shadow:-16px 0 48px rgba(0,0,0,.14);
+  transform:translateX(100%);visibility:hidden;transition:transform .4s var(--ease),visibility 0s linear .4s}
+#gallery:focus{outline:none}
+#gallery.open{transform:none;visibility:visible;transition:transform .4s var(--ease),visibility 0s}
+.gal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:16px 20px}
+.gal-meta{font:400 12px/16px var(--mono);color:var(--ink3)}
+.gal-head h3{margin:2px 0 0;font:400 26px/1.2 var(--serif)}
+.gal-close{flex:0 0 36px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:20px;line-height:1}
+.gal-close:hover{background:var(--raised)}
+.gal-stage{position:relative;aspect-ratio:4/3;background:#1f1b16;overflow:hidden;touch-action:pan-y}
+.gal-track{display:flex;height:100%;transition:transform .45s var(--ease)}
+.gal-track.drag{transition:none}
+.gal-slide{flex:0 0 100%;height:100%;display:grid;place-items:center}
+.gal-slide img{width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.gal-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:50%;
+  background:rgba(253,251,247,.9);color:var(--ink);font-size:24px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.gal-nav:hover{background:#fff}
+.gal-nav.prev{left:12px}.gal-nav.next{right:12px}
+.gal-nav[hidden]{display:none}
+.gal-count{position:absolute;right:12px;bottom:12px;padding:2px 8px;border-radius:6px;background:rgba(31,27,22,.7);color:#fff;font:400 12px/18px var(--mono)}
+.gal-msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#efe9df;font-size:14px}
+.gal-msg a{color:#fff}
+.gal-thumbs{display:flex;gap:8px;padding:12px 20px 0;overflow-x:auto}
+.gal-thumbs button{flex:0 0 72px;height:48px;padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:var(--raised);opacity:.6;
+  transition:opacity .15s var(--ease),border-color .15s var(--ease)}
+.gal-thumbs button[aria-current=true]{border-color:var(--accent);opacity:1}
+.gal-thumbs button:hover{opacity:1}
+.gal-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.gal-credit{margin:8px 20px 0;font:400 11px/16px var(--mono);color:var(--ink3);min-height:16px}
+.gal-credit a{color:inherit}
+.gal-details{margin:0 20px 24px;padding-top:16px;border-top:1px solid var(--line)}
+.gal-details h4{margin:0 0 12px;font:500 16px/24px var(--sans)}
+.gal-details h5{margin:16px 0 4px;font:500 12px/16px var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.gal-details ul{margin:0;padding-left:18px;font-size:13px;line-height:20px;color:var(--ink2)}
+.gal-details li{margin:2px 0}
+.gal-details li b{font-weight:500;color:var(--ink)}
+.gal-details .note{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:var(--raised);font-size:13px;line-height:20px;color:var(--ink)}
+.gal-details a{color:var(--accent);font-weight:500;text-underline-offset:3px}
+.gal-details .site{display:inline-block;margin-top:16px}
+.gal-about{margin:8px 20px 20px;font-size:14px;line-height:22px;color:var(--ink2);max-width:48rem}
+@media(max-width:600px){.gal-head h3{font-size:22px}.gal-nav{width:36px;height:36px;font-size:20px}}
+
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  #mapcol{order:0}#map{height:60vh;min-height:420px}
+  .panel{order:1;height:auto;max-height:520px}
+  h1{font-size:32px}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <p class="eyebrow">University trip · Peshawar → Lahore · 29 Dec – 1 Jan · 3 nights</p>
+  <h1>Explore Lahore</h1>
+  <p class="sub">Arrive on the evening of 29 December, two full days of food, history and shopping, and back to Peshawar on the morning of 1 January. Click any stop to see photos.</p>
+</div></header>
+
+<main class="wrap">
+  <div class="toolbar">
+    <div class="tabs" id="tabs" role="group" aria-label="Choose trip day"></div>
+    <div class="tools">
+      <div class="seg" id="modes" role="group" aria-label="Travel mode">
+        <button data-mode="driving" aria-pressed="true">Drive</button>
+        <button data-mode="walking" aria-pressed="false">Walk</button>
+      </div>
+      <button class="btn" id="csvBtn" type="button">Load CSV</button>
+      <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
+    </div>
+  </div>
+  <p id="status" role="status" aria-live="polite" hidden></p>
+
+  <section class="layout">
+    <aside class="panel">
+      <div class="panel-head">
+        <h2 id="dayTitle"></h2>
+        <p id="dayDesc"></p>
+        <div id="stats"></div>
+      </div>
+      <ul id="places"></ul>
+    </aside>
+    <div id="mapcol">
+      <div id="map" role="application" aria-label="Interactive Lahore trip map"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+
+  <footer>Photos come from the photos folder next to this page; stops without their own photos use Wikimedia Commons, credited under each picture. Map tiles © OpenFreeMap · © OpenMapTiles · Data © OpenStreetMap. Routes and travel times come from OpenStreetMap-based routing and are typical road estimates without live traffic. Verify opening hours and group bookings before visiting.</footer>
+</main>
+
+<aside id="gallery" aria-labelledby="galTitle" aria-hidden="true" tabindex="-1">
+  <div class="gal-head">
+    <div><div class="gal-meta" id="galMeta"></div><h3 id="galTitle"></h3></div>
+    <button class="gal-close" id="galClose" type="button" aria-label="Close photos">×</button>
+  </div>
+  <div class="gal-stage" id="galStage">
+    <div class="gal-track" id="galTrack"></div>
+    <div class="gal-msg" id="galMsg" hidden></div>
+    <button class="gal-nav prev" id="galPrev" type="button" aria-label="Previous photo">‹</button>
+    <button class="gal-nav next" id="galNext" type="button" aria-label="Next photo">›</button>
+    <div class="gal-count" id="galCount" hidden></div>
+  </div>
+  <div class="gal-thumbs" id="galThumbs"></div>
+  <p class="gal-credit" id="galCredit"></p>
+  <p class="gal-about" id="galAbout"></p>
+  <div class="gal-details" id="galDetails" hidden></div>
+</aside>
+
+<!--
+  PLACES DATA
+  One row per stop. To add a destination, add a line. Stops are ordered by "start" within each day.
+  Columns:
+    days      day numbers the stop belongs to, separated by | (the hotel is 1|2|3|4)
+    name      shown in the list, on the pin and in the tooltip
+    lat,lng   decimal degrees
+    category  heritage | museum | shopping | fun | event | food | hotel | base   (base = starting point, no number)
+    start,end 24h "HH:MM" or "9:30 AM"; optional. They drive the arrival estimates
+    summary   one line shown in the list
+    about     longer text shown when you hover the stop
+    folder    folder inside photos/ holding your own pictures for this stop, named 1.jpg, 2.jpg, 3.jpg …
+              (jpg, jpeg, png or webp). If the folder has pictures they are shown; otherwise the slider uses "photos"
+    photos    optional. Wikimedia Commons searches separated by ; (tried in order until there are enough photos),
+              or direct image URLs / local files (e.g. photos/badshahi.jpg) separated by |. Empty = search for the stop's name + "Lahore"
+  Wrap any field that contains a comma in double quotes.
+-->
+<script type="text/csv" id="places-csv">
+days,name,lat,lng,category,start,end,summary,about,photos,folder
+1|2|3|4,Hotel · Lakshmi Chowk,31.5657,74.3264,base,,,Your hotel base for all three nights,"Every day's route starts here. Lakshmi Chowk is one of Lahore's best-known food areas, so dinner is never far away.",Lakshmi Chowk Lahore;Royal Park Lahore;Lahore street food,hotel-lakshmi-chowk
+1,Lakshmi Chowk food street,31.5668,74.3247,food,18:00,20:00,"First evening walk and dinner: karahi, tikka, chargha and Lahori kulfi","A short walk from the hotel. After the drive from Peshawar, keep the first evening easy: walk the chowk, try karahi, tikka, chargha, fried fish (a winter favourite) and finish with kulfi or falooda.",Lakshmi Chowk Lahore;Lahori karahi;Lahore food street,lakshmi-chowk-food-street
+1,Anarkali Bazaar & Mall Road stroll,31.5708,74.3108,shopping,20:15,21:45,"Evening stroll, window shopping and tea before bed","One of Lahore's oldest bazaars, about 2 km from the hotel. Many shops close around 9–10 PM, so treat it as a look-around and save serious shopping for Day 3.",Anarkali Bazaar Lahore;Mall Road Lahore,anarkali-bazaar
+2,Androon Lahore · Lahori nashta,31.5821,74.3254,food,06:15,07:45,"Leave the hotel at 6:00 AM for a classic Walled City breakfast at Delhi Gate","Halwa puri, chanay, nihari, siri paye, kulchay and a tall glass of lassi in the old city as it wakes up. Wazir Khan Mosque and the Shahi Hammam are a 5-minute walk inside Delhi Gate if the group wants a look before heading back. December mornings are cold and foggy, so bring jackets.",Delhi Gate Lahore;Walled City of Lahore;Halwa puri,androon-lahore-nashta
+2,Back to hotel · rest,31.5657,74.3264,hotel,08:00,10:45,Return to the hotel to rest and freshen up after the early start,"A break after the early breakfast before the afternoon plan.",Lakshmi Chowk Lahore;Royal Park Lahore,hotel-lakshmi-chowk
+2,Lahore Museum,31.5686,74.3080,museum,11:00,12:15,"Collections covering the region's history, art and archaeology","Dating from the 1860s, it is one of Pakistan's oldest museums and is known for its Gandhara sculpture, including the Fasting Buddha. The Zamzama gun stands outside on Mall Road.",Lahore Museum;Fasting Buddha Lahore Museum;Zamzama gun,lahore-museum
+2,Army Museum Lahore,31.5168,74.3847,museum,12:45,14:15,"Military history, aircraft and the Jinnah Gallery. Book the group visit in advance; lunch at the museum cafeteria","Exhibits on Pakistan's military history, plus an MI-17 helicopter, a Cessna VIP aircraft, the Maj Aziz Bhatti command post and the free Jinnah Gallery. University groups must book ahead on the museum's website. Click the stop for full visit info: hours, booking and tickets.",Army Museum Lahore;Lahore Cantonment,army-museum
+2,Wagah Border ceremony,31.6047,74.5727,event,15:15,17:30,"Flag-lowering parade at sunset. Reach by about 3:15 PM to get seats","The daily flag-lowering ceremony at the Pakistan–India border, about 30 km east of the city. In late December it usually starts around 4:00–4:15 PM, ahead of a sunset near 5:10 PM; confirm the day's time locally. Everyone needs their CNIC or student ID. Leave bags in the bus, since they are usually not allowed in, and seating fills up early.",Wagah border ceremony;Wagah border Pakistan,wagah-border
+2,Packages Mall,31.4713,74.3556,shopping,18:30,21:30,"One of Lahore's biggest malls: shopping, food court dinner and a cinema","A large mall on Walton Road, on the way back from Wagah. Brand stores, a big food court for dinner, a hypermarket and a cinema under one roof. Most shops stay open until about 10 PM.",Packages Mall Lahore,packages-mall
+3,Badshahi Mosque,31.5881,74.3106,heritage,09:00,10:30,Explore the grand Mughal mosque and take group photographs,"Completed in 1673 under Emperor Aurangzeb, this red sandstone mosque is one of the largest in the world and stands opposite Lahore Fort.",Badshahi Mosque,badshahi-mosque
+3,Lahore Fort (Shahi Qila),31.5880,74.3150,heritage,10:30,12:30,"Historic fort complex, courtyards and Mughal architecture","Inscribed by UNESCO in 1981 together with the Shalimar Gardens. The fort grew over several Mughal reigns and holds palaces, halls and courtyards.",Lahore Fort,lahore-fort
+3,Greater Iqbal Park & Minar-e-Pakistan,31.5925,74.3095,heritage,13:30,14:30,"Lunch nearby, then the iconic Minar-e-Pakistan","The tower was completed in 1968 on the ground where the Lahore Resolution was passed in 1940. The park around it is a good place to rest between stops.",Minar-e-Pakistan;Greater Iqbal Park,minar-e-pakistan
+3,Wazir Khan Mosque,31.5826,74.3230,heritage,15:00,16:00,Famous for its colourful tilework in the Walled City,"Built in 1634–35 under Shah Jahan, the mosque is known for its detailed tilework and painted frescoes.",Wazir Khan Mosque,wazir-khan-mosque
+3,Liberty Market,31.5100,74.3436,shopping,17:00,20:00,"Fashion, shoes, jewellery and accessories. Back to the hotel early on New Year's Eve","A busy Gulberg market for fashion, shoes, jewellery and accessories. It is New Year's Eve: Gulberg and Mall Road get crowded and some roads may close late at night, so aim to be back at the hotel by about 10 PM.",Liberty Market Lahore;Gulberg Lahore,liberty-market
+</script>
+
+<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+<script>
+/* ---------- config: edit freely ---------- */
+const CONFIG={
+  // When the page is hosted next to a CSV file, set e.g. 'places.csv'. Leave '' to use the built-in table above.
+  csvUrl:'',
+  routers:{
+    driving:['https://routing.openstreetmap.de/routed-car/route/v1/driving/','https://router.project-osrm.org/route/v1/driving/'],
+    walking:['https://routing.openstreetmap.de/routed-foot/route/v1/driving/']
+  }
+};
+// Day titles. Days missing here still work and show as "Day N".
+// base = what the hotel row says on that day; leave = when the group leaves the hotel (drives the first arrival estimate)
+const DAYS={
+  1:{date:'Tue 29 Dec',title:'Arrival & Lakshmi Chowk',summary:'Half day: arrive from Peshawar around 5:00 PM, check in, then an easy evening of food and a bazaar stroll',base:'Arrive ~5:00 PM from Peshawar · check in',leave:'17:45'},
+  2:{date:'Wed 30 Dec',title:'Nashta, Wagah & Packages Mall',summary:'6:00 AM Lahori nashta in Androon Lahore, back to the hotel to rest, museums, the Wagah Border ceremony in the afternoon, then dinner and shopping at Packages Mall',base:'Leave 6:00 AM for nashta',leave:'06:00'},
+  3:{date:'Thu 31 Dec',title:'Mughal Lahore & Liberty',summary:'Badshahi Mosque, Lahore Fort, Minar-e-Pakistan, Wazir Khan Mosque and Liberty Market on New Year\'s Eve',base:'Leave 8:30 AM',leave:'08:30'},
+  4:{date:'Fri 1 Jan',title:'Back to Peshawar',summary:'Breakfast at the hotel, check out, and leave for Peshawar around 8:00 AM. About 5–6 hours by the M-2 and M-1 motorways; leave room for winter fog.',base:'Breakfast · check out · leave ~8:00 AM for Peshawar'}
+};
+const CATS={
+  heritage:{label:'Heritage',color:'#5f7a8a'},
+  museum:{label:'Museum',color:'#a07a2c'},
+  shopping:{label:'Shopping',color:'#5f7f5a'},
+  fun:{label:'Entertainment',color:'#7d6a8f'},
+  event:{label:'Ceremony',color:'#3f6f6a'},
+  food:{label:'Food',color:'#b4492c'},
+  hotel:{label:'Hotel break',color:'#7b7266'},
+  base:{label:'Start',color:'#7b7266'}
+};
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const catOf=c=>CATS[c]||{label:c?c[0].toUpperCase()+c.slice(1):'Place',color:'#7b7266'};
+const dayInfo=d=>DAYS[d]||{title:'',summary:''};
+const dayLabel=d=>`Day ${d}${dayInfo(d).title?' · '+dayInfo(d).title:''}`;
+const tabLabel=d=>`Day ${d}${dayInfo(d).date?' · '+dayInfo(d).date:''}`;
+
+function parseCSV(text){
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===','){row.push(cur);cur=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);cur='';rows.push(row);row=[]}
+    else cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row)}
+  const head=rows.shift().map(h=>h.trim().toLowerCase());
+  return rows.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||'').trim()])));
+}
+function toMin(s){
+  const m=/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i.exec((s||'').trim());if(!m)return null;
+  let h=+m[1];const ap=(m[3]||'').toLowerCase();
+  if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;
+  return h*60+ +m[2];
+}
+function parts(min){const h=Math.floor(min/60)%24;return{h12:h%12||12,mm:String(min%60).padStart(2,'0'),ap:h<12?'AM':'PM'}}
+function fmt(min){const t=parts(min);return`${t.h12}:${t.mm} ${t.ap}`}
+function fmtRange(a,b){
+  if(a==null&&b==null)return'';
+  if(b==null||a==null)return fmt(a??b);
+  const x=parts(a),y=parts(b);
+  return x.ap===y.ap?`${x.h12}:${x.mm}–${y.h12}:${y.mm} ${y.ap}`:`${fmt(a)}–${fmt(b)}`;
+}
+function fmtDur(sec){const m=Math.max(1,Math.round(sec/60));return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60?m%60+' min':''}`.trim()}
+function fmtDist(m){return m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(1)} km`}
+const modeLabel=()=>mode==='driving'?'Drive':'Walk';
+const metaText=(p,d=activeDay)=>p.cat==='base'?(d!=='all'&&dayInfo(d).base||'Hotel'):[catOf(p.cat).label,fmtRange(p.start,p.end)].filter(Boolean).join(' · ');
+
+/* ---------- state ---------- */
+let places=[],days=[],mode='driving',activeDay=1,ready=false,renderToken=0,pinnedId=null,curStops=[],routeState='none';
+const markers=new Map(),routeCache=new Map();
+
+function loadData(text){
+  const out=[];let skipped=0;
+  parseCSV(text.trim()).forEach((r,i)=>{
+    const lat=parseFloat(r.lat),lng=parseFloat(r.lng);
+    const ds=(r.days||r.day||'').split(/[|;\s]+/).map(Number).filter(n=>n>0);
+    if(!r.name||!isFinite(lat)||!isFinite(lng)||!ds.length){skipped++;return}
+    out.push({id:'p'+i,name:r.name,lat,lng,cat:(r.category||'').toLowerCase()||'place',start:toMin(r.start),end:toMin(r.end),summary:r.summary||'',about:r.about||'',photos:r.photos||'',folder:r.folder||'',days:ds,i});
+  });
+  if(!out.length)throw new Error('no valid rows found');
+  places=out;days=[...new Set(out.flatMap(p=>p.days))].sort((a,b)=>a-b);
+  return skipped;
+}
+const byId=id=>places.find(p=>p.id===id);
+function dayStops(d){
+  return places.filter(p=>p.days.includes(d))
+    .map(p=>({p,k:p.cat==='base'?-1:(p.start??Infinity)}))
+    .sort((a,b)=>a.k===b.k?a.p.i-b.p.i:(a.k<b.k?-1:1)).map(x=>x.p);
+}
+function groupsFor(day){
+  return(day==='all'?days:[day]).map(d=>{let n=0;return{day:d,stops:dayStops(d).map(p=>({p,label:p.cat==='base'?'S':String(++n),leg:null}))}});
+}
+
+/* ---------- routing ---------- */
+async function getRoute(pts){
+  const coords=pts.map(p=>p.lng+','+p.lat).join(';'),key=mode+'|'+coords;
+  if(routeCache.has(key))return routeCache.get(key);
+  let err;
+  for(const base of CONFIG.routers[mode]){
+    try{
+      const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),12000);
+      const r=await fetch(base+coords+'?overview=full&geometries=geojson&steps=false',{signal:ctrl.signal});clearTimeout(t);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const j=await r.json();if(j.code!=='Ok'||!j.routes[0])throw new Error(j.code||'no route');
+      const rt=j.routes[0],res={geometry:rt.geometry,legs:rt.legs.map(l=>({duration:l.duration,distance:l.distance})),duration:rt.duration,distance:rt.distance};
+      routeCache.set(key,res);return res;
+    }catch(e){err=e}
+  }
+  throw err;
+}
+
+/* ---------- map ---------- */
+const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/positron',center:[74.3264,31.5657],zoom:12});
+map.addControl(new maplibregl.NavigationControl(),'top-right');
+map.addControl(new maplibregl.FullscreenControl(),'top-right');
+const hoverPopup=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:20,maxWidth:'280px',className:'tip'});
+const pinPopup=new maplibregl.Popup({closeButton:true,closeOnClick:false,offset:20,maxWidth:'280px',className:'tip pinned'});
+pinPopup.on('close',()=>{pinnedId=null;setHot(null)});
+
+function addRouteLayers(){
+  map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  const layout={'line-cap':'round','line-join':'round'};
+  map.addLayer({id:'route-casing',type:'line',source:'route',filter:['!=',['get','approx'],true],layout,paint:{'line-color':'#fdfbf7','line-width':7,'line-opacity':.9}});
+  map.addLayer({id:'route-line',type:'line',source:'route',filter:['!=',['get','approx'],true],layout,paint:{'line-color':'#b4492c','line-width':4}});
+  map.addLayer({id:'route-approx',type:'line',source:'route',filter:['==',['get','approx'],true],paint:{'line-color':'#5e554a','line-width':2.5,'line-dasharray':[2,2]}});
+}
+function setRoute(geometry,approx){
+  map.getSource('route').setData({type:'FeatureCollection',features:geometry?[{type:'Feature',properties:{approx:!!approx},geometry}]:[]});
+}
+function fit(groups){
+  const pts=groups.flatMap(g=>g.stops.map(s=>[s.p.lng,s.p.lat]));if(!pts.length)return;
+  const b=pts.reduce((b,c)=>b.extend(c),new maplibregl.LngLatBounds(pts[0],pts[0]));
+  map.fitBounds(b,{padding:56,maxZoom:15,duration:600});
+}
+
+/* ---------- hover / pin ---------- */
+function legFor(id){
+  const i=curStops.findIndex(s=>s.p.id===id);
+  return i>0&&curStops[i].leg?{leg:curStops[i].leg,from:curStops[i-1].p}:null;
+}
+function tipHtml(id,link){
+  const p=byId(id),L=legFor(id);
+  let h=`<div class="tip-meta">${esc(metaText(p))}</div><strong>${esc(p.name)}</strong>`;
+  if(p.about||p.summary)h+=`<p>${esc(p.about||p.summary)}</p>`;
+  if(L)h+=`<div class="tip-leg">${modeLabel()} ${fmtDur(L.leg.duration)} · ${fmtDist(L.leg.distance)} from ${esc(L.from.name)}</div>`;
+  if(link){
+    const o=L?`&origin=${L.from.lat},${L.from.lng}`:'';
+    h+=`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1${o}&destination=${p.lat},${p.lng}&travelmode=${mode}">Open in Google Maps ↗</a> <a href="#" data-photos="${id}">Photos</a>`;
+  }
+  return h;
+}
+function setHot(id){
+  document.querySelectorAll('.hot').forEach(e=>e.classList.remove('hot'));
+  if(!id)return;
+  markers.get(id)?.el.classList.add('hot');
+  document.querySelectorAll(`.stop[data-id="${id}"]`).forEach(e=>e.classList.add('hot'));
+}
+function showHover(id){
+  if(pinnedId===id){setHot(id);return}
+  const p=byId(id);hoverPopup.setLngLat([p.lng,p.lat]).setHTML(tipHtml(id,false)).addTo(map);setHot(id);
+}
+function hideHover(){hoverPopup.remove();setHot(pinnedId)}
+function pin(id){
+  const p=byId(id);hoverPopup.remove();pinnedId=id;
+  pinPopup.setLngLat([p.lng,p.lat]).setHTML(tipHtml(id,true)).addTo(map);setHot(id);
+}
+
+function drawMarkers(groups){
+  markers.forEach(m=>m.marker.remove());markers.clear();
+  groups.forEach(g=>g.stops.forEach(s=>{
+    if(markers.has(s.p.id))return;
+    const el=document.createElement('div');
+    const all=activeDay==='all';
+    el.className='pin'+(s.p.cat==='base'?' start':'');
+    el.textContent=s.p.cat==='base'?'S':(all?`${g.day}.${s.label}`:s.label);
+    el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',s.p.name);
+    const id=s.p.id;
+    el.addEventListener('mouseenter',()=>{showHover(id);document.querySelector(`.stop[data-id="${id}"]`)?.scrollIntoView({block:'nearest'})});
+    el.addEventListener('mouseleave',hideHover);
+    el.addEventListener('click',e=>{e.stopPropagation();pin(id);openGallery(id);
+      const p=byId(id),pt=map.project([p.lng,p.lat]),r=map.getContainer().getBoundingClientRect();
+      if(r.left+pt.x>innerWidth-$('#gallery').offsetWidth-24)map.easeTo({center:[p.lng,p.lat],offset:[sideOffset(),0],duration:500})});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pin(id);openGallery(id)}});
+    const marker=new maplibregl.Marker({element:el,offset:s.p.cat==='hotel'?[22,0]:[0,0]}).setLngLat([s.p.lng,s.p.lat]).addTo(map);
+    markers.set(id,{marker,el});
+  }));
+}
+
+/* ---------- panel ---------- */
+function legHtml(a,b){
+  if(!b.leg)return routeState==='error'?'Route unavailable':'Calculating route…';
+  const m=Math.round(b.leg.duration/60);
+  let h=`<b>${modeLabel()} ${fmtDur(b.leg.duration)} · ${fmtDist(b.leg.distance)}</b>`;
+  const leave=a.p.end??(a.p.cat==='base'?toMin(dayInfo(activeDay).leave):null);
+  if(leave!=null){
+    const arr=leave+m;
+    h+=`Leave ${fmt(leave)}, arrive ~${fmt(arr)}`;
+    if(b.p.start!=null&&arr>b.p.start)h+=`<span class="late">${arr-b.p.start} min after planned start</span>`;
+  }
+  return h;
+}
+function renderList(groups){
+  const all=activeDay==='all';
+  $('#places').innerHTML=groups.map(g=>{
+    const head=all?`<li class="grp">${esc(dayLabel(g.day))}</li>`:'';
+    return head+g.stops.map((s,i)=>{
+      const p=s.p,last=i===g.stops.length-1;
+      const stop=`<li class="stop${!all&&!last?' has-next':''}" tabindex="0" data-id="${p.id}"><span class="num${p.cat==='base'?' start':''}">${s.label}</span><div><strong>${esc(p.name)}</strong><span class="meta"><i class="dot" style="background:${catOf(p.cat).color}"></i>${esc(metaText(p,g.day))}</span>${p.summary?`<p>${esc(p.summary)}</p>`:''}<span class="ph">${detailsFor(p)?'View photos & visit info':'View photos'}</span></div></li>`;
+      return stop+((!all&&!last)?`<li class="leg">${legHtml(s,g.stops[i+1])}</li>`:'');
+    }).join('');
+  }).join('');
+  document.querySelectorAll('.stop').forEach(el=>{
+    const id=el.dataset.id;
+    el.addEventListener('mouseenter',()=>showHover(id));
+    el.addEventListener('mouseleave',hideHover);
+    el.addEventListener('focus',()=>showHover(id));
+    el.addEventListener('blur',hideHover);
+    el.addEventListener('click',()=>{const p=byId(id);map.flyTo({center:[p.lng,p.lat],zoom:15,essential:true,offset:[sideOffset(),0]});pin(id);openGallery(id)});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
+  });
+  setHot(pinnedId);
+}
+function setHead(groups){
+  const all=activeDay==='all';
+  $('#dayTitle').textContent=all?'All places':dayLabel(activeDay);
+  const n=groups.reduce((t,g)=>t+g.stops.filter(s=>s.p.cat!=='base').length,0);
+  $('#dayDesc').textContent=all?'Every saved stop across the trip':[dayInfo(activeDay).date,dayInfo(activeDay).summary||`${n} stops`].filter(Boolean).join(' · ');
+  $('#stats').textContent=all?`${n} stops across ${days.length} days`:'';
+}
+function setStats(groups,r){
+  const stops=groups[0].stops,n=stops.filter(s=>s.p.cat!=='base').length;
+  const c=s=>s.p.lat+','+s.p.lng,mid=stops.slice(1,-1).map(c).join('|');
+  const url=`https://www.google.com/maps/dir/?api=1&origin=${c(stops[0])}&destination=${c(stops[stops.length-1])}${mid?'&waypoints='+encodeURIComponent(mid):''}&travelmode=${mode}`;
+  $('#stats').innerHTML=`${n} stops · ${fmtDist(r.distance)} · ${fmtDur(r.duration)} ${mode} (travel only)<br><a target="_blank" rel="noopener" href="${url}">Open this day in Google Maps</a>`;
+}
+function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t}
+function buildTabs(){
+  $('#tabs').innerHTML=days.map(d=>`<button class="tab" data-day="${d}" aria-pressed="false">${esc(tabLabel(d))}</button>`).join('')+`<button class="tab" data-day="all" aria-pressed="false">All places</button>`;
+  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{activeDay=b.dataset.day==='all'?'all':+b.dataset.day;syncTabs();render()}));
+  const cats=[...new Set(places.map(p=>p.cat))].filter(c=>c!=='hotel');
+  $('#legend').innerHTML=cats.map(c=>`<span><i class="dot" style="background:${catOf(c).color}"></i>${esc(catOf(c).label)}</span>`).join('');
+  syncTabs();
+}
+function syncTabs(){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.day===String(activeDay))))}
+
+/* ---------- render ---------- */
+async function render(){
+  const token=++renderToken;
+  hoverPopup.remove();pinPopup.remove();pinnedId=null;
+  const groups=groupsFor(activeDay);
+  curStops=activeDay==='all'?[]:groups[0].stops;
+  routeState=activeDay==='all'?'none':'loading';
+  setHead(groups);renderList(groups);drawMarkers(groups);setRoute(null);fit(groups);status('');
+  if(activeDay==='all'||curStops.length<2){routeState='none';return}
+  try{
+    const r=await getRoute(curStops.map(s=>s.p));
+    if(token!==renderToken)return;
+    r.legs.forEach((l,i)=>{curStops[i+1].leg=l});
+    routeState='ok';renderList(groups);setRoute(r.geometry,false);setStats(groups,r);
+  }catch(e){
+    if(token!==renderToken)return;
+    routeState='error';renderList(groups);
+    setRoute({type:'LineString',coordinates:curStops.map(s=>[s.p.lng,s.p.lat])},true);
+    status('Could not reach the routing service, so dashed straight lines are shown. Check your connection or switch travel mode to retry.');
+  }
+}
+
+/* ---------- controls ---------- */
+document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',()=>{
+  mode=b.dataset.mode;
+  document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  if(ready)render();
+}));
+$('#csvBtn').addEventListener('click',()=>$('#csvFile').click());
+$('#csvFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const skipped=loadData(await f.text());
+    activeDay=days[0];buildTabs();await render();
+    status(`Loaded ${places.length} places from ${f.name}${skipped?`, ${skipped} rows skipped (missing name, coordinates or day)`:''}`);
+  }catch(err){status(`Could not read that CSV: ${err.message}`)}
+  e.target.value='';
+});
+
+
+
+/* ---------- visit details shown in the photo panel, keyed by the stop's photo folder ---------- */
+// Each entry: title, note (optional), sections [{h, items:[text]}], link {href,label}. Items may use <b> and links.
+const DETAILS={
+  'army-museum':{
+    title:'Visit info · Army Museum Lahore',
+    note:'Our slot (Wed 30 Dec, 12:45–2:15 PM) is inside winter hours. The group visit must be booked and confirmed by the museum beforehand.',
+    sections:[
+      {h:'Timings (winter: 16 Oct – 15 Apr)',items:[
+        '<b>Open:</b> Tuesday to Sunday, 9:00 AM – 4:30 PM',
+        '<b>No entry after 4:00 PM</b>',
+        '<b>Closed:</b> Mondays, Eid-ul-Fitr, Eid-ul-Azha, Eid Milad-un-Nabi (PBUH) and 9th & 10th Muharram',
+        'Summer (16 Apr – 15 Oct): 9:30 AM – 6:00 PM, no entry after 5:30 PM']},
+      {h:'Booking a group visit',items:[
+        'The group representative should read the museum\'s instructions before the visit',
+        'Academic institutions can visit on all working days (Tuesday to Sunday)',
+        'Submit the booking form on the museum website with the tentative visit date',
+        'Mention the number of students and staff; a group must be <b>10 to 500</b> people',
+        'Give the name and phone number of the coordinator',
+        'The visit is final only after the <b>museum authorities confirm</b> it']},
+      {h:'Tickets',items:[
+        '<b>Students:</b> Rs. 100',
+        '<b>Teachers & allied staff</b> (planned visits): concessionary Rs. 100',
+        'Adult: Rs. 200 · Children under 12: Rs. 100 · Armed Forces: Rs. 100',
+        'Extras, Rs. 100 each: MI-17 Helicopter, Cessna VIP Aircraft, Maj Aziz Bhatti Command Post',
+        '<b>Package</b> (museum + command post + MI-17 + Cessna): Adults Rs. 400 · Children Rs. 300 · Armed Forces Rs. 200 · Armed Forces children Rs. 100',
+        '<b>Jinnah Gallery:</b> free entry',
+        'Free for senior citizens (above 65) · Wheelchair facility free']},
+      {h:'Rules inside',items:[
+        'No eatables inside the museum premises',
+        'No flash photography and no video making']},
+      {h:'Cafeteria (good for group lunch)',items:[
+        'Cafeteria available inside the museum',
+        'Advance booking: <a href="tel:+923341111124">0334-1111124</a>, then dial <b>#2</b>']},
+      {h:'Contact',items:[
+        '<b>Tel:</b> <a href="tel:+923341111124">+92 (0)334 1111124</a> (Tuesday to Sunday, 9:00 AM – 4:00 PM)',
+        'Exhibitions & shows booking: same number, dial <b>#4</b>',
+        '<b>Address:</b> Amjad Chaudhry Road, Saddar Town, Lahore Cantonment']}
+    ],
+    link:{href:'https://armymuseumlahore.pk/',label:'armymuseumlahore.pk (booking form) ↗'}
+  }
+};
+const detailsFor=p=>DETAILS[p.folder]||null;
+function renderDetails(p){
+  const d=detailsFor(p),el=$('#galDetails');
+  if(!d){el.hidden=true;el.innerHTML='';return}
+  el.innerHTML=`<h4>${esc(d.title||'Visit info')}</h4>`+
+    (d.note?`<p class="note">${esc(d.note)}</p>`:'')+
+    (d.sections||[]).map(sec=>`<h5>${esc(sec.h)}</h5><ul>${sec.items.map(t=>`<li>${t}</li>`).join('')}</ul>`).join('')+
+    (d.link?`<a class="site" href="${esc(d.link.href)}" target="_blank" rel="noopener">${esc(d.link.label)}</a>`:'');
+  el.hidden=false;
+}
+
+/* ---------- photo slider ---------- */
+// shift the map left so the chosen pin is not hidden under the right-side photo panel
+function sideOffset(){
+  const r=map.getContainer().getBoundingClientRect(),w=Math.min(460,innerWidth);
+  const hidden=r.right-(innerWidth-w);if(hidden<=0||innerWidth<700)return 0;
+  return -Math.min(hidden/2+24,r.width/2-60);
+}
+const COMMONS='https://commons.wikimedia.org/w/api.php?';
+const photoCache=new Map();
+const gal={id:null,list:[],i:0,token:0};
+const stripTags=h=>{const d=document.createElement('div');d.innerHTML=h||'';return d.textContent.replace(/\s+/g,' ').trim()};
+
+async function commonsSearch(q){
+  const u=COMMONS+new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',
+    gsrsearch:q+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'12',prop:'imageinfo',
+    iiprop:'url|size|mime|extmetadata',iiurlwidth:'1280',iiextmetadatafilter:'Artist|LicenseShortName'});
+  const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),12000);
+  const r=await fetch(u,{signal:ctrl.signal});clearTimeout(t);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();
+  return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index).map(pg=>{
+    const ii=pg.imageinfo?.[0];if(!ii||!/jpeg|png|webp/.test(ii.mime||''))return null;
+    if(ii.width<640||ii.width<ii.height*0.6)return null; // skip small and very tall images
+    const src=ii.thumburl||ii.url,md=ii.extmetadata||{};
+    return{src,thumb:src.replace(/\/\d+px-/,'/240px-'),page:ii.descriptionurl,
+      credit:[stripTags(md.Artist?.value),md.LicenseShortName?.value].filter(Boolean).join(' · ')};
+  }).filter(Boolean);
+}
+// Your own pictures: photos/<folder>/1.jpg, 2.jpg, … (checked by loading them, so it also works when the page is opened as a file)
+const PHOTO_EXTS=['jpg','jpeg','png','webp','JPG','JPEG','PNG','WEBP','']; // '' = file saved without an extension
+const probe=src=>new Promise(res=>{const im=new Image();im.onload=()=>res(src);im.onerror=()=>res(null);im.src=src});
+async function localPhotos(folder){
+  const out=[];
+  for(let n=1;n<=30;n++){
+    const hits=await Promise.all(PHOTO_EXTS.map(e=>probe(`photos/${encodeURIComponent(folder)}/${n}${e?'.'+e:''}`)));
+    const hit=hits.find(Boolean);if(!hit)break;
+    out.push({src:hit,thumb:hit,credit:'',page:''});
+  }
+  return out;
+}
+async function getPhotos(p){
+  if(p.folder){
+    const key='local:'+p.folder;
+    if(!photoCache.has(key))photoCache.set(key,await localPhotos(p.folder));
+    if(photoCache.get(key).length)return photoCache.get(key);
+  }
+  const spec=p.photos||p.name+' Lahore';
+  if(photoCache.has(spec))return photoCache.get(spec);
+  let list=[];
+  const isImg=x=>/^(https?:|file:|data:image)/i.test(x)||/\.(jpe?g|png|webp|gif|avif|svg)(\?.*)?$/i.test(x);
+  if(spec.split('|').every(x=>isImg(x.trim()))){
+    list=spec.split('|').map(u=>u.trim()).filter(Boolean).map(u=>({src:u,thumb:u,credit:'',page:u}));
+  }else{
+    let err=null;
+    for(const q of spec.split(';').map(x=>x.trim()).filter(Boolean)){
+      try{
+        for(const x of await commonsSearch(q))if(!list.some(y=>y.src===x.src))list.push(x);
+      }catch(e){err=e}
+      if(list.length>=6)break;
+    }
+    if(!list.length&&err)throw err;
+    list=list.slice(0,10);
+  }
+  photoCache.set(spec,list);return list;
+}
+
+function galShow(i){
+  const n=gal.list.length;if(!n)return;
+  gal.i=(i+n)%n;
+  $('#galTrack').style.transform=`translateX(${-gal.i*100}%)`;
+  $('#galCount').textContent=`${gal.i+1} / ${n}`;
+  document.querySelectorAll('#galThumbs button').forEach((b,k)=>{
+    b.setAttribute('aria-current',String(k===gal.i));
+    if(k===gal.i)b.scrollIntoView({block:'nearest',inline:'nearest'});
+  });
+  // load this slide and its neighbours
+  [gal.i,gal.i+1,gal.i-1].forEach(k=>{const img=$('#galTrack').children[(k+n)%n]?.querySelector('img');if(img&&!img.src)img.src=img.dataset.src});
+  const ph=gal.list[gal.i];
+  $('#galCredit').innerHTML=ph.credit?`Photo: ${esc(ph.credit)} · <a href="${esc(ph.page)}" target="_blank" rel="noopener">Source ↗</a>`:'';
+}
+function galMsg(html){const m=$('#galMsg');m.innerHTML=html?`<div>${html}</div>`:'';m.hidden=!html}
+async function openGallery(id){
+  const p=byId(id),token=++gal.token,dlg=$('#gallery');
+  gal.id=id;gal.list=[];gal.i=0;
+  $('#galTitle').textContent=p.name;
+  $('#galMeta').textContent=metaText(p);
+  $('#galAbout').textContent=p.about||p.summary||'';
+  renderDetails(p);$('#gallery').scrollTop=0;
+  $('#galTrack').innerHTML='';$('#galThumbs').innerHTML='';$('#galCredit').textContent='';
+  $('#galTrack').style.transform='';
+  $('#galCount').hidden=$('#galPrev').hidden=$('#galNext').hidden=true;
+  galMsg('Loading photos…');
+  if(!dlg.classList.contains('open')){dlg.classList.add('open');dlg.setAttribute('aria-hidden','false');dlg.focus({preventScroll:true})}
+  let list;
+  try{list=await getPhotos(p)}
+  catch(e){
+    if(token!==gal.token)return;
+    const q=encodeURIComponent((p.photos||p.name+' Lahore').split(/[;|]/)[0]);
+    galMsg(`Could not load photos right now. Check your connection, or <a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${q}">search for photos ↗</a>`);
+    return;
+  }
+  if(token!==gal.token)return;
+  if(!list.length){galMsg(`No photos yet. Add pictures named 1.jpg, 2.jpg … to <b>photos/${esc(p.folder||'…')}/</b>`);return}
+  gal.list=list;galMsg('');
+  $('#galTrack').innerHTML=list.map((ph,k)=>`<div class="gal-slide"><img data-src="${esc(ph.src)}" alt="${esc(p.name)}, photo ${k+1} of ${list.length}" draggable="false"></div>`).join('');
+  $('#galThumbs').innerHTML=list.length>1?list.map((ph,k)=>`<button type="button" aria-label="Photo ${k+1}"><img src="${esc(ph.thumb)}" alt="" loading="lazy"></button>`).join(''):'';
+  $('#galTrack').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.alt='Photo could not be loaded'}));
+  document.querySelectorAll('#galThumbs button').forEach((b,k)=>b.addEventListener('click',()=>galShow(k)));
+  const many=list.length>1;
+  $('#galCount').hidden=$('#galPrev').hidden=$('#galNext').hidden=!many;
+  galShow(0);
+}
+$('#galPrev').addEventListener('click',()=>galShow(gal.i-1));
+$('#galNext').addEventListener('click',()=>galShow(gal.i+1));
+function closeGallery(){const g=$('#gallery');if(!g.classList.contains('open'))return;g.classList.remove('open');g.setAttribute('aria-hidden','true');gal.token++}
+$('#galClose').addEventListener('click',closeGallery);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeGallery()});
+$('#gallery').addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'){e.preventDefault();galShow(gal.i-1)}
+  if(e.key==='ArrowRight'){e.preventDefault();galShow(gal.i+1)}
+});
+// swipe / drag
+(()=>{
+  const stage=$('#galStage'),track=$('#galTrack');let x0=null,dx=0;
+  stage.addEventListener('pointerdown',e=>{if(gal.list.length<2||e.target.closest('button'))return;x0=e.clientX;dx=0;track.classList.add('drag');stage.setPointerCapture(e.pointerId)});
+  stage.addEventListener('pointermove',e=>{if(x0==null)return;dx=e.clientX-x0;track.style.transform=`translateX(calc(${-gal.i*100}% + ${dx}px))`});
+  const end=()=>{if(x0==null)return;track.classList.remove('drag');const w=stage.clientWidth;x0=null;
+    if(Math.abs(dx)>w*0.15)galShow(gal.i+(dx<0?1:-1));else galShow(gal.i)};
+  stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
+})();
+// "Photos" link inside the pinned map tooltip
+document.addEventListener('click',e=>{const a=e.target.closest('[data-photos]');if(a){e.preventDefault();openGallery(a.dataset.photos)}});
+
+/* ---------- boot ---------- */
+async function init(){
+  let text=$('#places-csv').textContent;
+  if(CONFIG.csvUrl){
+    try{const r=await fetch(CONFIG.csvUrl);if(!r.ok)throw 0;text=await r.text()}
+    catch{status(`Could not load ${CONFIG.csvUrl}, showing the built-in list`)}
+  }
+  loadData(text);activeDay=days[0];buildTabs();
+}
+const dataReady=init();
+map.on('load',async()=>{addRouteLayers();await dataReady;ready=true;render()});
+</script>
+</body>
+</html>
