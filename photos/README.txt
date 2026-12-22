@@ -12,7 +12,7 @@ Rules
 - Names must be 1, 2, 3 ... with no gaps (if 3 is missing, 4 and later are not shown).
 - Allowed types: .jpg  .jpeg  .png  .webp
 - Up to 30 pictures per place. They appear in the slider in number order.
-- Keep this "photos" folder next to index.html.
+- Keep this "photos" folder next to index.html and explore.html.
 - If a folder is empty, the slider shows photos from Wikimedia Commons instead.
 
 Folders
@@ -29,6 +29,19 @@ Folders
   minar-e-pakistan            Greater Iqbal Park & Minar-e-Pakistan (Day 2)
   wazir-khan-mosque           Wazir Khan Mosque (Day 3)
   liberty-market              Liberty Market (Day 3)
+
+  More places (explore.html):
+  neon-square                 Neon Square
+  monal                       The Monal Lahore
+  joyland                     Joyland Lahore
+  fort-road-food-street       Fort Road Food Street
+  shalimar-gardens            Shalimar Gardens
+  lahore-zoo                  Lahore Zoo
+  bagh-e-jinnah               Bagh-e-Jinnah
+  shahi-hammam                Shahi Hammam
+  data-darbar                 Data Darbar
+  jallo-park                  Jallo Park
+  emporium-mall               Emporium Mall
 
 Tip: phone photos can be 5 MB or more each. Shrinking them to about
 1600 px wide makes the slider load faster, especially if you share the page.

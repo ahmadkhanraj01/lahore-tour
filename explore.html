@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>More places to visit · Explore Lahore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
+<link href="assets/shared.css" rel="stylesheet">
+<style>
+main{padding-bottom:48px}
+body.has-picks main{padding-bottom:120px}
+
+/* filters */
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:20px}
+.chip{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink2);font-size:13px;
+  display:inline-flex;align-items:center;gap:8px;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.chip:hover{background:var(--raised)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.chip small{font:400 11px/1 var(--mono);opacity:.7}
+.count{margin-left:auto;font:400 12px/16px var(--mono);color:var(--ink3)}
+
+/* cards on the left, map on the right */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,42%);gap:16px;align-items:start}
+.mapbox{position:sticky;top:16px}
+#xmap{height:calc(100vh - 80px);min-height:360px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--raised)}
+body.has-picks #xmap{height:calc(100vh - 152px)}
+.maperr{display:grid;place-items:center;height:100%;padding:24px;text-align:center;color:var(--ink2)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0 0;font-size:12px;line-height:16px;color:var(--ink2)}
+.key span{display:flex;align-items:center;gap:6px}
+.xpin{width:32px;height:32px;padding:0;border:2px solid var(--card);border-radius:50%;display:grid;place-items:center;color:#fff;font:500 13px/1 var(--mono);
+  cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.xpin.hot{z-index:3;outline:3px solid var(--ink);outline-offset:1px}
+.xpin[hidden]{display:none}
+.xhotel{width:30px;height:30px;border:2px solid var(--ink);border-radius:8px;display:grid;place-items:center;background:var(--card);font:500 13px/1 var(--mono)}
+.maplibregl-popup-content{padding:12px 16px;border-radius:12px;background:var(--card);font:400 13px/19px var(--sans);color:var(--ink)}
+.maplibregl-popup-close-button{padding:2px 8px;font-size:18px;color:var(--ink2)}
+.pop strong{display:block;padding-right:16px;font-weight:600;font-size:15px}
+.pop p{margin:4px 0 10px;color:var(--ink2)}
+.pop .btn{height:32px;padding:0 10px;font-size:13px}
+.no{display:inline-grid;place-items:center;flex:0 0 26px;height:26px;margin-right:8px;border-radius:50%;color:#fff;font:500 12px/1 var(--mono);vertical-align:3px;width:26px}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
+.card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.card{cursor:pointer;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.card .slot{cursor:auto}
+.card:hover{border-color:var(--ink3)}
+.card[hidden]{display:none}
+.card.is-added{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.card.hot{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.cover{position:relative;display:block;width:100%;aspect-ratio:16/10;padding:0;border:0;background:var(--raised);overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.cover img.ok{opacity:1}
+.cover:hover img.ok{transform:scale(1.03)}
+.cover .ini{position:absolute;inset:0;display:grid;place-items:center;font:400 56px/1 var(--serif);color:rgba(31,27,22,.18)}
+.cover .tag{position:absolute;left:12px;bottom:12px;padding:2px 8px;border-radius:6px;background:rgba(31,27,22,.72);color:#fff;font:500 12px/20px var(--sans)}
+.body{display:flex;flex-direction:column;gap:12px;padding:16px 16px 20px}
+.kicker{display:flex;align-items:center;gap:8px;font:400 12px/16px var(--mono);color:var(--ink3)}
+.card h3{margin:0;font:400 24px/1.15 var(--serif)}
+.sum{margin:0;font-size:14px;line-height:20px;color:var(--ink2)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px;line-height:18px}
+.facts dt{color:var(--ink3)}
+.facts dd{margin:0;color:var(--ink)}
+.price{padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.price h4{margin:0 0 8px;font:500 12px/16px var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.price ul{margin:0;padding:0;list-style:none}
+.price li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--line);font-size:13px;line-height:18px}
+.price li:first-child{border-top:0}
+.price li span{color:var(--ink2)}
+.price li b{font-weight:500;text-align:right}
+.price .none{margin:0;font-size:13px;line-height:18px;color:var(--ink2)}
+.pnote{margin:8px 0 0;font-size:12px;line-height:17px;color:var(--ink3)}
+.pnote a{color:var(--ink2);text-underline-offset:3px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions .btn{display:inline-flex;align-items:center;padding:0 12px;text-decoration:none;font:500 14px/20px var(--sans);color:var(--ink)}
+.actions .btn.primary{color:var(--card)}
+.added{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 12px;border-radius:10px;background:#f6e3dc;font-size:13px;line-height:20px;color:var(--ink)}
+.added[hidden],.slot[hidden]{display:none}
+.added b{font-weight:500}
+.added button{padding:0;border:0;background:none;font:500 13px/20px var(--sans);color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+/* add-to-plan form */
+.slot{display:flex;flex-direction:column;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.slot h4{margin:0;font:500 14px/20px var(--sans)}
+.slot-row{display:flex;flex-wrap:wrap;gap:8px}
+.slot label{display:flex;flex-direction:column;gap:4px;font:400 12px/16px var(--mono);color:var(--ink3)}
+.slot select,.slot input{height:36px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);font:400 14px/20px var(--sans);color:var(--ink)}
+.dayplan{margin:0;padding:0;list-style:none;font-size:13px;line-height:18px}
+.dayplan li{display:flex;gap:10px;padding:4px 8px;border-radius:6px;color:var(--ink2)}
+.dayplan li time{flex:0 0 118px;font:400 12px/18px var(--mono);color:var(--ink3)}
+.dayplan li.new{background:var(--card);color:var(--ink);font-weight:500;box-shadow:inset 0 0 0 1px var(--accent)}
+.dayplan li.clash{background:#fbe7e7;color:#8f1d1d}
+.dayplan li.clash time{color:#8f1d1d}
+.dayplan li em{font-style:normal;color:var(--accent)}
+.warn{margin:0;padding:8px 12px;border-radius:8px;background:#fbe7e7;color:#8f1d1d;font-size:13px;line-height:19px}
+.warn[hidden]{display:none}
+.ok-note{margin:0;font-size:13px;line-height:19px;color:#3f6f3a}
+
+/* my picks bar */
+.picks{position:fixed;left:50%;bottom:16px;z-index:40;transform:translate(-50%,0);width:min(920px,calc(100vw - 32px));
+  display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 16px;border-radius:14px;background:var(--ink);color:var(--card);
+  box-shadow:0 12px 32px rgba(0,0,0,.2);transition:transform .35s var(--ease),opacity .35s var(--ease)}
+.picks[hidden]{display:flex;transform:translate(-50%,140%);opacity:0;pointer-events:none}
+.picks b{font-weight:500}
+.picks .grow{flex:1}
+.picks a,.picks button{height:32px;padding:0 12px;border:1px solid rgba(253,251,247,.25);border-radius:8px;background:transparent;color:var(--card);
+  display:inline-flex;align-items:center;font:500 13px/20px var(--sans);text-decoration:none}
+.picks a:hover,.picks button:hover{background:rgba(253,251,247,.12)}
+.picks .main{background:var(--card);color:var(--ink);border-color:var(--card)}
+.picks .main:hover{background:#fff}
+@media(max-width:960px){.split{grid-template-columns:minmax(0,1fr)}.mapbox{position:static;order:-1}#xmap,body.has-picks #xmap{height:52vh}}
+footer{padding:24px 0 32px;font-size:12px;line-height:16px;color:var(--ink3);max-width:60rem}
+@media(max-width:600px){h1{font-size:32px}.grid{grid-template-columns:1fr}.dayplan li time{flex-basis:100px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="navlink" href="index.html">← Back to the plan</a>
+  <p class="eyebrow" style="margin-top:16px">University trip · Lahore · 29 Dec – 1 Jan</p>
+  <h1>More places to visit</h1>
+  <p class="sub">These places are not in the official plan. Add any of them to a day on your own copy of the plan, then send your list to Ahmad so the group can decide. Prices are approximate.</p>
+</div></header>
+
+<main class="wrap">
+  <div class="filters" id="filters" role="group" aria-label="Filter by type"></div>
+  <div class="split">
+    <div class="grid" id="grid"></div>
+    <div class="mapbox" id="mapbox">
+      <div id="xmap" role="region" aria-label="Map of more places to visit in Lahore"></div>
+      <div class="key" id="key"></div>
+    </div>
+  </div>
+  <footer>Prices were looked up in December 2026 from the linked sources and change often, so confirm before you go. Photos come from the photos folder next to this page; some are by Flickr photographers under <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a> (resized), and places without photos in the folder use Wikimedia Commons. Open a place's photos to see who took each one. Map tiles © OpenFreeMap · © OpenMapTiles · Data © OpenStreetMap. Places you add are saved only in this browser.</footer>
+</main>
+
+<div class="picks" id="picks" hidden role="region" aria-label="Your picks">
+  <span class="grow" id="picksText"></span>
+  <a class="main" href="index.html">View in plan →</a>
+  <button type="button" id="copyPicks">Copy list for Ahmad</button>
+  <a id="waPicks" target="_blank" rel="noopener" href="#">Send on WhatsApp</a>
+  <button type="button" id="clearPicks">Remove all</button>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+<script src="assets/plan.js"></script>
+<script src="assets/extra-places.js"></script>
+<script src="assets/photo-credits.js"></script>
+<script src="assets/shared.js"></script>
+<script>
+/* ---------- the official plan, for clash checks ---------- */
+const plan=planPlaces(window.PLAN_CSV||'').places;
+const hotel=plan.find(p=>p.cat==='base');
+const planDays=Object.keys(DAYS).map(Number).filter(d=>DAYS[d].leave); // days with a leave time can take extra stops (not the departure day)
+let filter='all';
+
+function kmFromHotel(x){
+  if(!hotel)return null;
+  const R=6371,r=Math.PI/180,dLat=(x.lat-hotel.lat)*r,dLng=(x.lng-hotel.lng)*r;
+  const a=Math.sin(dLat/2)**2+Math.cos(hotel.lat*r)*Math.cos(x.lat*r)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+const mapsUrl=x=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.mapsQuery||x.name+', Lahore')}`;
+const catLine=x=>`${catOf(x.category).label} · ${x.area}`;
+const asPlace=x=>({...x,extra:x});
+
+/* ---------- filters ---------- */
+function buildFilters(){
+  const cats=[...new Set(EXTRA_PLACES.map(x=>x.category))];
+  const chip=(key,label,n,color)=>`<button class="chip" type="button" data-cat="${key}" aria-pressed="${filter===key}">${color?`<i class="dot" style="background:${color}"></i>`:''}${esc(label)} <small>${n}</small></button>`;
+  $('#filters').innerHTML=chip('all','All',EXTRA_PLACES.length)+cats.map(c=>chip(c,catOf(c).label,EXTRA_PLACES.filter(x=>x.category===c).length,catOf(c).color)).join('')+`<span class="count" id="count"></span>`;
+  document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.cat;buildFilters();applyFilter()}));
+}
+function applyFilter(){
+  let n=0;
+  document.querySelectorAll('.card').forEach(c=>{const show=filter==='all'||c.dataset.cat===filter;c.hidden=!show;if(show)n++});
+  $('#count').textContent=`${n} place${n===1?'':'s'}`;
+  filterPins();
+}
+
+/* ---------- cards ---------- */
+function priceHtml(x){
+  const rows=x.prices&&x.prices.length
+    ?`<ul>${x.prices.map(r=>`<li><span>${esc(r.label)}</span><b>${esc(r.value)}</b></li>`).join('')}</ul>`
+    :`<p class="none">Price not confirmed, check before going.</p>`;
+  const src=x.source?` · <a href="${esc(x.source.href)}" target="_blank" rel="noopener">${esc(x.source.label)} ↗</a>`:'';
+  return`<div class="price"><h4>Prices</h4>${rows}<p class="pnote">Approx · checked ${esc(x.checked||'Dec 2026')}${src}${x.priceNote?`<br>${esc(x.priceNote)}`:''}</p></div>`;
+}
+function cardHtml(x){
+  const km=kmFromHotel(x);
+  return`<article class="card" data-id="${esc(x.id)}" data-cat="${esc(x.category)}">
+  <button class="cover" type="button" data-open="${esc(x.id)}" aria-label="Photos of ${esc(x.name)}"><span class="ini">${esc(x.name.replace(/^The /,'')[0])}</span><img alt=""><span class="tag">Photos</span></button>
+  <div class="body">
+    <div class="kicker"><i class="dot" style="background:${catOf(x.category).color}"></i>${esc(catLine(x))}</div>
+    <h3><span class="no" style="background:${catOf(x.category).color}">${EXTRA_PLACES.indexOf(x)+1}</span>${esc(x.name)}</h3>
+    <p class="sum">${esc(x.summary)}</p>
+    <dl class="facts">
+      ${x.hours?`<dt>Hours</dt><dd>${esc(x.hours)}</dd>`:''}
+      ${x.duration?`<dt>Time needed</dt><dd>about ${esc(fmtMins(x.duration))}</dd>`:''}
+      ${km!=null?`<dt>From hotel</dt><dd>about ${km<1?'1':Math.round(km)} km in a straight line${x.approx?' (approx. location)':''}</dd>`:''}
+    </dl>
+    ${priceHtml(x)}
+    <div class="added" data-added hidden></div>
+    <div class="actions">
+      <button class="btn primary" type="button" data-add="${esc(x.id)}">Add to plan</button>
+      <button class="btn" type="button" data-map="${esc(x.id)}">Show on map</button>
+      <button class="btn" type="button" data-open="${esc(x.id)}">Photos & info</button>
+      <a class="btn" href="${mapsUrl(x)}" target="_blank" rel="noopener">Directions ↗</a>
+    </div>
+    <form class="slot" data-slot hidden></form>
+  </div>
+</article>`;
+}
+function syncCard(id){
+  const card=document.querySelector(`.card[data-id="${id}"]`);if(!card)return;
+  const pk=pickFor(id),box=card.querySelector('[data-added]'),addBtn=card.querySelector('[data-add]');
+  card.classList.toggle('is-added',!!pk);
+  box.hidden=!pk;
+  addBtn.textContent=pk?'Change time':'Add to plan';
+  if(pk)box.innerHTML=`<span>Added to <b>Day ${pk.day} · ${esc(dayInfo(pk.day).date||'')} · ${esc(fmtRange(toMin(pk.start),toMin(pk.end)))}</b> in your plan</span><button type="button" data-remove="${esc(id)}">Remove</button>`;
+}
+function renderCards(){
+  $('#grid').innerHTML=EXTRA_PLACES.map(cardHtml).join('');
+  EXTRA_PLACES.forEach(x=>syncCard(x.id));
+  applyFilter();
+  // load each cover photo when its card scrolls into view
+  const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);loadCover(e.target)}}),{rootMargin:'200px'}):null;
+  document.querySelectorAll('.card').forEach(c=>io?io.observe(c):loadCover(c));
+}
+async function loadCover(card){
+  const x=extraById(card.dataset.id),img=card.querySelector('.cover img');
+  try{
+    const list=await getPhotos(asPlace(x));
+    if(!list.length)return;
+    img.onload=()=>img.classList.add('ok');
+    img.alt=x.name;img.src=list[0].src;
+  }catch{} // keep the letter placeholder
+}
+
+/* ---------- map ---------- */
+let xmap=null,xpop=null;const xpins=new Map();
+const shown=x=>filter==='all'||x.category===filter;
+function buildMap(){
+  $('#key').innerHTML=`<span><b>S</b> Hotel</span>`+[...new Set(EXTRA_PLACES.map(x=>x.category))].map(c=>`<span><i class="dot" style="background:${catOf(c).color}"></i>${esc(catOf(c).label)}</span>`).join('');
+  try{
+    xmap=new maplibregl.Map({container:'xmap',style:'https://tiles.openfreemap.org/styles/positron',center:[74.35,31.54],zoom:10.5,cooperativeGestures:matchMedia('(max-width:960px)').matches});
+  }catch(e){ // map library blocked, or no WebGL: the cards still work
+    xmap=null;$('#xmap').innerHTML='<div class="maperr">The map could not load in this browser. The Directions button on each place still works.</div>';return;
+  }
+  xmap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+  xpop=new maplibregl.Popup({offset:20,maxWidth:'260px',closeOnClick:true,focusAfterOpen:false});
+  xpop.on('close',()=>setHotPlace(null));
+  if(hotel){
+    const el=document.createElement('div');el.className='xhotel';el.textContent='S';el.title=hotel.name;
+    new maplibregl.Marker({element:el}).setLngLat([hotel.lng,hotel.lat]).addTo(xmap);
+  }
+  EXTRA_PLACES.forEach((x,i)=>{
+    const el=document.createElement('button');el.type='button';el.className='xpin';el.textContent=i+1;el.title=x.name;
+    el.style.background=catOf(x.category).color;
+    el.addEventListener('click',e=>{e.stopPropagation();showOnMap(x.id,false)});
+    new maplibregl.Marker({element:el}).setLngLat([x.lng,x.lat]).addTo(xmap);
+    el.setAttribute('aria-label',`${i+1}. ${x.name}`);
+    xpins.set(x.id,el);
+  });
+  filterPins();
+}
+function filterPins(){
+  if(!xmap)return;
+  xpop.remove();
+  const b=new maplibregl.LngLatBounds();if(hotel)b.extend([hotel.lng,hotel.lat]);
+  EXTRA_PLACES.forEach(x=>{xpins.get(x.id).hidden=!shown(x);if(shown(x))b.extend([x.lng,x.lat])});
+  xmap.fitBounds(b,{padding:48,maxZoom:14,duration:500});
+}
+function setHotPlace(id){
+  document.querySelectorAll('.card.hot,.xpin.hot').forEach(e=>e.classList.remove('hot'));
+  if(!id)return;
+  xpins.get(id)?.classList.add('hot');document.querySelector(`.card[data-id="${id}"]`)?.classList.add('hot');
+}
+function showOnMap(id,fly,scroll=true){
+  if(!xmap){$('#mapbox').scrollIntoView({block:'nearest'});return}
+  const x=extraById(id);closeGallery();
+  const first=x.prices&&x.prices[0]?`${x.prices[0].label}: ${x.prices[0].value}`:'Price not confirmed';
+  xpop.setLngLat([x.lng,x.lat]).setHTML(`<div class="pop"><strong>${esc(x.name)}</strong><p>${esc(x.area)}<br>${esc(first)}</p><button class="btn primary" type="button" data-goto="${esc(id)}">See details</button></div>`).addTo(xmap);
+  setHotPlace(id);
+  if(fly){
+    xmap.flyTo({center:[x.lng,x.lat],zoom:14,essential:true});
+    if(scroll&&matchMedia('(max-width:960px)').matches)$('#mapbox').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+}
+
+/* ---------- add to plan ---------- */
+function slotHtml(x){
+  const pk=pickFor(x.id),s=x.suggest||{};
+  const day=pk?pk.day:(planDays.includes(s.day)?s.day:planDays[planDays.length-1]);
+  const start=pk?pk.start:(s.start||'18:00');
+  const end=pk?pk.end:toHHMM(Math.min(toMin(start)+(x.duration||90),23*60+59));
+  return`<h4>Add ${esc(x.name)} to your plan</h4>
+  <div class="slot-row">
+    <label>Day<select name="day">${planDays.map(d=>`<option value="${d}"${d===day?' selected':''}>${esc(tabLabel(d))}</option>`).join('')}</select></label>
+    <label>From<input type="time" name="start" value="${start}" required></label>
+    <label>To<input type="time" name="end" value="${end}" required></label>
+  </div>
+  <ol class="dayplan" data-dayplan></ol>
+  <p class="warn" data-warn hidden></p>
+  <div class="actions"><button class="btn primary" type="submit">Add to Day ${day}</button><button class="btn" type="button" data-cancel>Cancel</button></div>`;
+}
+// Shows that day's plan with the new slot in place, and warns about clashes
+function checkSlot(form,x){
+  const day=+form.day.value,a=toMin(form.start.value),b=toMin(form.end.value);
+  const items=plan.filter(p=>p.days.includes(day)&&p.cat!=='base'&&p.start!=null)
+    .map(p=>({name:p.name,start:p.start,end:p.end??p.start+60,kind:'plan'}))
+    .concat(getPicks().filter(pk=>pk.day===day&&pk.placeId!==x.id).map(pk=>({name:extraById(pk.placeId).name,start:toMin(pk.start),end:toMin(pk.end),kind:'mine'})));
+  const valid=a!=null&&b!=null&&b>a;
+  const clashes=valid?items.filter(i=>a<i.end&&b>i.start):[];
+  const rows=items.map(i=>({...i,clash:clashes.includes(i)}));
+  if(valid)rows.push({name:x.name,start:a,end:b,kind:'new'});
+  rows.sort((p,q)=>p.start-q.start);
+  form.querySelector('[data-dayplan]').innerHTML=`<li><time>${esc(dayInfo(day).date||'')}</time><span>${esc(dayInfo(day).base||'')}</span></li>`+rows.map(i=>
+    `<li class="${i.kind==='new'?'new':''}${i.clash?' clash':''}"><time>${esc(fmtRange(i.start,i.end))}</time><span>${esc(i.name)}${i.kind==='mine'?' <em>(your pick)</em>':''}${i.kind==='new'?' <em>(new)</em>':''}</span></li>`).join('');
+  const warns=[];
+  if(!valid)warns.push('The end time must be after the start time.');
+  const leave=toMin(dayInfo(day).leave);
+  if(valid&&leave!=null&&a<leave)warns.push(day===1?`On Day 1 the group only reaches Lahore around 5:00 PM and leaves the hotel at ${fmt(leave)}.`:`The group leaves the hotel at ${fmt(leave)} on Day ${day}.`);
+  if(clashes.length)warns.push(`This overlaps ${clashes.map(c=>c.name).join(', ')}. You can still add it, but something would need to move.`);
+  if(valid&&b>22*60)warns.push(day===3?'That is late on New Year\'s Eve; the plan aims to be back at the hotel by about 10 PM.':'That finishes after 10 PM, after a long day.');
+  const w=form.querySelector('[data-warn]');w.hidden=!warns.length;w.innerHTML=warns.map(esc).join('<br>');
+  form.querySelector('[type=submit]').disabled=!valid;
+  form.querySelector('[type=submit]').textContent=`${pickFor(x.id)?'Save on':'Add to'} Day ${day}`;
+}
+function openSlot(id){
+  const x=extraById(id),card=document.querySelector(`.card[data-id="${id}"]`),form=card.querySelector('[data-slot]');
+  document.querySelectorAll('[data-slot]').forEach(f=>{if(f!==form){f.hidden=true;f.innerHTML=''}});
+  if(!form.hidden){form.hidden=true;form.innerHTML='';return}
+  form.innerHTML=slotHtml(x);form.hidden=false;
+  const check=()=>checkSlot(form,x);
+  form.day.addEventListener('change',()=>{
+    const s=x.suggest||{};
+    if(+form.day.value===s.day&&!pickFor(id)){form.start.value=s.start;form.end.value=toHHMM(Math.min(toMin(s.start)+(x.duration||90),23*60+59))}
+    check();
+  });
+  form.start.addEventListener('change',()=>{ // keep the same length when the start moves
+    const a=toMin(form.start.value);if(a!=null)form.end.value=toHHMM(Math.min(a+(x.duration||90),23*60+59));check();
+  });
+  form.end.addEventListener('input',check);
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    if(!addPick({placeId:id,day:+form.day.value,start:form.start.value,end:form.end.value})){
+      alert('Your browser blocked saving. Picks need site storage to be allowed.');return;
+    }
+    form.hidden=true;form.innerHTML='';syncCard(id);renderPicksBar();
+  });
+  form.querySelector('[data-cancel]').addEventListener('click',()=>{form.hidden=true;form.innerHTML=''});
+  check();
+  form.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+
+/* ---------- my picks bar ---------- */
+function renderPicksBar(){
+  const n=getPicks().length;
+  document.body.classList.toggle('has-picks',n>0);
+  $('#picks').hidden=!n;
+  $('#picksText').innerHTML=`<b>${n} place${n===1?'':'s'}</b> added to your plan on this device`;
+  $('#waPicks').href='https://wa.me/?text='+encodeURIComponent(picksAsText());
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch{}
+  const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+  let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok;
+}
+$('#copyPicks').addEventListener('click',async e=>{
+  const b=e.currentTarget,ok=await copyText(picksAsText());
+  b.textContent=ok?'Copied ✓':'Could not copy';setTimeout(()=>{b.textContent='Copy list for Ahmad'},2000);
+});
+$('#clearPicks').addEventListener('click',()=>{
+  if(!confirm('Remove all the places you added to your plan?'))return;
+  clearPicks();EXTRA_PLACES.forEach(x=>syncCard(x.id));renderPicksBar();
+});
+
+/* ---------- clicks ---------- */
+document.addEventListener('click',e=>{
+  const open=e.target.closest('[data-open]'),add=e.target.closest('[data-add]'),rm=e.target.closest('[data-remove]'),
+    onMap=e.target.closest('[data-map]'),go=e.target.closest('[data-goto]');
+  if(onMap)showOnMap(onMap.dataset.map,true);
+  // clicking a card (or its photo) highlights the place on the map; other buttons, links and the form keep their own job
+  const card=e.target.closest('.card');
+  if(card&&xmap&&(e.target.closest('.cover')||!e.target.closest('button,a,form'))&&!String(getSelection()))showOnMap(card.dataset.id,true,false);
+  if(go)document.querySelector(`.card[data-id="${go.dataset.goto}"]`)?.scrollIntoView({behavior:'smooth',block:'start'});
+  if(open){const x=extraById(open.dataset.open);openGallery(asPlace(x),catLine(x))}
+  if(add)openSlot(add.dataset.add);
+  if(rm){removePick(rm.dataset.remove);syncCard(rm.dataset.remove);renderPicksBar()}
+});
+// picks changed in another tab, or coming back with the Back button
+function refreshAll(){EXTRA_PLACES.forEach(x=>syncCard(x.id));renderPicksBar()}
+addEventListener('storage',e=>{if(e.key===PICKS_KEY)refreshAll()});
+addEventListener('pageshow',e=>{if(e.persisted)refreshAll()});
+
+buildFilters();renderCards();renderPicksBar();buildMap();
+</script>
+</body>
+</html>
